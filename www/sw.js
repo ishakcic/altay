@@ -1,4 +1,4 @@
-const CACHE_NAME = 'altay-oem-v1.0.24';
+const CACHE_NAME = 'altay-oem-v1.0.25';
 const SHELL_ASSETS = [
   './',
   './index.html',
