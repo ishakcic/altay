@@ -1,0 +1,79 @@
+{
+  "name": "altay-ogrenci-etkinlik-merkezi",
+  "version": "1.0.28",
+  "description": "Altay Öğrenci Etkinlik Merkezi — Yönetim Paneli (EXE + APK + Firebase Sync)",
+  "author": "Ebubekir Çiçekliyüz",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build:win": "electron-builder --win --x64 --publish never",
+    "cap:sync": "mkdir -p www && cp index.html www/index.html && (test -d android || npx cap add android) && npx cap sync android",
+    "cap:open": "npx cap open android",
+    "cap:build": "npm run cap:sync && cd android && ./gradlew assembleDebug",
+    "surum": "node scripts/surum.js"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.2.0",
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.2.0",
+    "@capacitor/core": "^6.2.0",
+    "@capacitor/filesystem": "^6.0.0",
+    "@capacitor/share": "^6.0.0",
+    "@capacitor/local-notifications": "^6.0.0",
+    "electron-updater": "6.8.12"
+  },
+  "build": {
+    "appId": "tr.altay.oem.panel",
+    "productName": "Altay OEM Yonetim Paneli",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "index.html",
+      "assets/**/*",
+      "vendor/**/*"
+    ],
+    "win": {
+      "icon": "assets/icon.png",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "deleteAppDataOnUninstall": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Altay OEM Yönetim Paneli",
+      "artifactName": "Altay-OEM-Setup-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "Altay-OEM-Portable-v${version}.exe"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "ishakcic",
+        "repo": "altay"
+      }
+    ]
+  }
+}
