@@ -1,0 +1,135 @@
+name: Altay OEM EXE ve APK Derleme
+
+on:
+  push:
+    branches: [ main, master ]
+    tags: [ 'v*' ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: altay-build-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-windows:
+    name: Windows EXE Derle
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: node scripts/download-vendors.js
+      - run: npm test
+      - run: npx electron-builder --win --x64 --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Altay-OEM-Windows-EXE
+          path: |
+            dist/*.exe
+            dist/*.blockmap
+            dist/latest.yml
+          if-no-files-found: error
+
+  build-android:
+    name: Android APK Derle
+    runs-on: ubuntu-latest
+    outputs:
+      signed: ${{ steps.apk.outputs.signed }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: npm ci --no-audit --no-fund
+      - run: node scripts/download-vendors.js
+      - run: npm test
+      - run: npm run cap:sync
+      - name: Android sürümünü eşitle ve tag'i doğrula
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          if [[ "$GITHUB_REF_TYPE" == "tag" && "${GITHUB_REF_NAME#v}" != "$VERSION" ]]; then
+            echo "Tag $GITHUB_REF_NAME package sürümü v$VERSION ile eşleşmiyor." >&2
+            exit 1
+          fi
+          node scripts/sync-version.js
+      - name: Android APK derle
+        id: apk
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASS }}
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASS" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASS" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > android/app/release.keystore
+            export ANDROID_KEYSTORE_FILE="$GITHUB_WORKSPACE/android/app/release.keystore"
+            cd android
+            trap 'rm -f app/release.keystore' EXIT
+            chmod +x gradlew
+            ./gradlew assembleRelease
+            cp app/build/outputs/apk/release/app-release.apk "../Altay-OEM-v${VERSION}.apk"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::İmzalama secret'ları yok; yalnız debug APK artifact üretilecek, GitHub Release yayımlanmayacak."
+            cd android
+            chmod +x gradlew
+            ./gradlew assembleDebug
+            cp app/build/outputs/apk/debug/app-debug.apk "../Altay-OEM-v${VERSION}-debug.apk"
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Altay-OEM-Android-APK
+          path: Altay-OEM-v*.apk
+          if-no-files-found: error
+
+  publish-release:
+    name: GitHub Release yayımla
+    runs-on: ubuntu-latest
+    needs: [ build-windows, build-android ]
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Sürüm etiketini al
+        id: ver
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
+            echo "tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          else
+            VERSION=$(node -p "require('./package.json').version")
+            echo "tag=v${VERSION}" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-files
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.ver.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: Altay OEM Yönetim Paneli ${{ steps.ver.outputs.tag }}
+          body: |
+            Windows EXE ve imzalı Android APK.
+            Yerel verileriniz korunur; sürüm öncesi ayrıca yedek almanız önerilir.
+          files: |
+            release-files/*.exe
+            release-files/*.apk
+            release-files/*.blockmap
+            release-files/latest.yml
+          fail_on_unmatched_files: true
+          draft: false
+          prerelease: false
