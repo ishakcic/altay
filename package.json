@@ -1,0 +1,98 @@
+{
+  "name": "altay-ogrenci-etkinlik-merkezi",
+  "version": "1.0.49",
+  "description": "Altay Öğrenci Etkinlik Merkezi — Yönetim Paneli (EXE + APK + Firebase Sync)",
+  "author": "Ebubekir Çiçekliyüz",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "prebuild:win": "node scripts/download-vendors.js",
+    "build:win": "electron-builder --win --x64 --publish never",
+    "cap:sync": "node scripts/capacitor.js sync",
+    "cap:open": "node scripts/capacitor.js open",
+    "cap:build": "node scripts/capacitor.js build",
+    "android:version": "node scripts/sync-version.js",
+    "surum": "node scripts/surum.js",
+    "test": "node scripts/smoke-check.js && node scripts/storage-core.test.js"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.7.2",
+    "electron": "45.8.3",
+    "electron-builder": "26.18.0"
+  },
+  "dependencies": {
+    "@capacitor-community/text-to-speech": "8.0.0",
+    "@capacitor/android": "8.7.2",
+    "@capacitor/core": "8.7.2",
+    "@capacitor/filesystem": "8.1.7",
+    "@capacitor/local-notifications": "8.3.2",
+    "@capacitor/share": "8.0.4",
+    "electron-updater": "6.6.8"
+  },
+  "build": {
+    "appId": "tr.altay.oem.panel",
+    "productName": "Altay OEM Yonetim Paneli",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "storage-core.js",
+      "index.html",
+      "assets/**/*",
+      "vendor/**/*"
+    ],
+    "win": {
+      "icon": "assets/icon.png",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "deleteAppDataOnUninstall": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Altay OEM Yönetim Paneli",
+      "artifactName": "Altay-OEM-Setup-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "Altay-OEM-Portable-v${version}.exe"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "ishakcic",
+        "repo": "altay"
+      }
+    ]
+  },
+  "overrides": {
+    "tar": "^8.2.4",
+    "builder-util-runtime": "^9.7.0",
+    "semver": "^7.8.6",
+    "app-builder-lib": {
+      "minimatch": "^11.0.33",
+      "@electron/universal": {
+        "minimatch": "^11.0.33"
+      }
+    }
+  }
+}
